@@ -1,0 +1,87 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-rules
+  namespace: monitoring
+data:
+  alert-rules.yml: |
+    groups:
+    - name: kubernetes-alerts
+      rules:
+      
+      # Simple test alert that always fires
+      - alert: TestAlert
+        expr: vector(1)
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Test alert to verify email functionality"
+          description: "This is a test alert to verify that email notifications are working"
+      
+      # Pod Restart Alert
+      - alert: PodRestarted
+        expr: increase(kube_pod_container_status_restarts_total[5m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} has restarted"
+          description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} has restarted {{ $value }} times in the last 5 minutes"
+      
+      # Node CPU Alerts
+      - alert: NodeCPUUsageHigh60
+        expr: (100 - (avg by (instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)) > 60
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Node {{ $labels.instance }} CPU usage is above 60%"
+          description: "Node {{ $labels.instance }} CPU usage is {{ $value }}% which is above the 60% threshold"
+      
+      - alert: NodeCPUUsageHigh80
+        expr: (100 - (avg by (instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)) > 80
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Node {{ $labels.instance }} CPU usage is above 80%"
+          description: "Node {{ $labels.instance }} CPU usage is {{ $value }}% which is above the 80% critical threshold"
+      
+      # Node Memory Alerts
+      - alert: NodeMemoryUsageHigh60
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 60
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Node {{ $labels.instance }} memory usage is above 60%"
+          description: "Node {{ $labels.instance }} memory usage is {{ $value }}% which is above the 60% threshold"
+      
+      - alert: NodeMemoryUsageHigh80
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 80
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Node {{ $labels.instance }} memory usage is above 80%"
+          description: "Node {{ $labels.instance }} memory usage is {{ $value }}% which is above the 80% critical threshold"
+      
+      # Additional useful alerts
+      - alert: PodCrashLooping
+        expr: rate(kube_pod_container_status_restarts_total[15m]) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Pod {{ $labels.pod }} is crash looping"
+          description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} is restarting frequently"
+      
+      - alert: NodeDown
+        expr: up{job="kubernetes-nodes"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Node {{ $labels.instance }} is down"
+          description: "Node {{ $labels.instance }} has been down for more than 1 minute"
